@@ -222,7 +222,7 @@ namespace NativePickers
             {
                 using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
                 using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
-                using (var bridge = new AndroidJavaClass("com.nativepickers.ndtp.PickerBridge"))
+                using (var bridge = new AndroidJavaClass("com.abhiwan.ndtp.PickerBridge"))
                 {
                     bridge.CallStatic("show", activity, csv);
                     return true;

@@ -1,8 +1,8 @@
-# Native Date & Time Picker for Unity
+# Unity Native Date Picker & Time Picker
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Independent `PickDate` / `PickTime` / `PickDateTime` calls. Results as Local, UTC or as-picked.
+Native date picker and time picker for Unity (Android, iOS, macOS, Windows, WebGL, Editor). Independent `PickDate` / `PickTime` / `PickDateTime` calls. Results as Local, UTC or as-picked.
 
 | Platform | UI |
 |---|---|
@@ -19,7 +19,7 @@ If a native layer is missing, the uGUI picker is used automatically.
 Package Manager → **+** → **Add package from git URL**:
 
 ```
-https://github.com/YOUR_GITHUB_USERNAME/native-datetime-picker.git
+https://github.com/Abhiwan-Tech-Solutions/unity-native-date-time-picker.git
 ```
 
 Pin a version with `#1.0.0` at the end. Requires Unity 6 (6000.0+).

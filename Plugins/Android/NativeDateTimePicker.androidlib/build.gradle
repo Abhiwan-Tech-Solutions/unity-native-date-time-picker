@@ -1,7 +1,7 @@
 apply plugin: 'com.android.library'
 
 android {
-    namespace "com.nativepickers.ndtp"
+    namespace "com.abhiwan.ndtp"
     compileSdkVersion **APIVERSION**
     defaultConfig {
         minSdkVersion **MINSDKVERSION**

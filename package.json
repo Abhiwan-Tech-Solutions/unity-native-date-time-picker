@@ -1,15 +1,15 @@
 {
-  "name": "com.nativepickers.datetime-picker",
-  "displayName": "Native Date & Time Picker",
+  "name": "com.abhiwan.native-date-time-picker",
+  "displayName": "Unity Native Date & Time Picker",
   "version": "1.0.0",
   "unity": "6000.0",
   "description": "Independent PickDate / PickTime calls with native pickers on Android (Material 3), iOS (UIDatePicker) and macOS (NSDatePicker), plus a built-in uGUI picker for Windows, WebGL and the Editor. Returns Local, UTC or as-picked time.",
-  "keywords": ["date picker", "time picker", "native", "android", "ios", "macos", "webgl", "ui"],
-  "author": { "name": "YOUR NAME", "url": "https://github.com/YOUR_GITHUB_USERNAME" },
+  "keywords": ["unity", "date picker", "time picker", "datepicker", "timepicker", "native", "android", "ios", "macos", "webgl", "upm"],
+  "author": { "name": "Abhiwan Technology Pvt Ltd", "url": "https://github.com/Abhiwan-Tech-Solutions" },
   "license": "MIT",
-  "documentationUrl": "https://github.com/YOUR_GITHUB_USERNAME/native-datetime-picker#readme",
-  "changelogUrl": "https://github.com/YOUR_GITHUB_USERNAME/native-datetime-picker/blob/main/CHANGELOG.md",
-  "licensesUrl": "https://github.com/YOUR_GITHUB_USERNAME/native-datetime-picker/blob/main/LICENSE",
+  "documentationUrl": "https://github.com/Abhiwan-Tech-Solutions/unity-native-date-time-picker#readme",
+  "changelogUrl": "https://github.com/Abhiwan-Tech-Solutions/unity-native-date-time-picker/blob/main/CHANGELOG.md",
+  "licensesUrl": "https://github.com/Abhiwan-Tech-Solutions/unity-native-date-time-picker/blob/main/LICENSE",
   "dependencies": { "com.unity.ugui": "2.0.0" },
   "samples": [
     { "displayName": "Demo", "description": "IMGUI demo with date, time and date+time buttons.", "path": "Samples~/Demo" }
