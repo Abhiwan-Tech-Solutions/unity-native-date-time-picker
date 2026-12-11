@@ -2,8 +2,11 @@ package com.abhiwan.ndtp;
 
 import android.content.DialogInterface;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.format.DateFormat;
 import android.view.View;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -18,12 +21,14 @@ import com.google.android.material.timepicker.TimeFormat;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Locale;
 import java.util.TimeZone;
 
 /** Transparent FragmentActivity that hosts the Material pickers (UnityPlayerActivity is not a FragmentActivity). */
 public class PickerActivity extends AppCompatActivity {
     public static final String EXTRA = "ndtp.csv";
     private boolean delivered;
+    private int gen = 0;   // identifies the picker that is currently showing
     private String id = "0";
 
     @Override
@@ -40,7 +45,8 @@ public class PickerActivity extends AppCompatActivity {
         long minMs = hasMin ? utcMs(n(a, 9), n(a, 10), n(a, 11)) : 0;
         long maxMs = hasMax ? utcMs(n(a, 13), n(a, 14), n(a, 15)) : 0;
 
-        if (isTime) showTime(h, mi, is24);
+        int minH = a.length > 17 ? n(a, 16) : 0, minMi = a.length > 17 ? n(a, 17) : 0;
+        if (isTime) showTime(h, mi, is24, hasMin, minH, minMi);
         else showDate(utcMs(y, m, d), hasMin, minMs, hasMax, maxMs);
     }
 
@@ -66,12 +72,13 @@ public class PickerActivity extends AppCompatActivity {
                         + c.get(Calendar.DAY_OF_MONTH) + "|0|0");
             }
         });
-        p.addOnDismissListener(dismiss());
+        p.addOnDismissListener(dismiss(++gen));
         p.show(getSupportFragmentManager(), "ndtp");
     }
 
-    private void showTime(int h, int mi, int is24Arg) {
+    private void showTime(final int h, final int mi, final int is24Arg, final boolean hasMin, final int minH, final int minMi) {
         boolean is24 = is24Arg == 1 || (is24Arg == -1 && DateFormat.is24HourFormat(this));
+        final int myGen = ++gen;
         final MaterialTimePicker t = new MaterialTimePicker.Builder()
                 .setTimeFormat(is24 ? TimeFormat.CLOCK_24H : TimeFormat.CLOCK_12H)
                 .setHour(h).setMinute(mi)
@@ -79,16 +86,29 @@ public class PickerActivity extends AppCompatActivity {
                 .build();
         t.addOnPositiveButtonClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                deliver("ok|0|0|0|" + t.getHour() + "|" + t.getMinute());
+                int hh = t.getHour(), mm = t.getMinute();
+                if (hasMin && hh * 60 + mm < minH * 60 + minMi) {
+                    // MaterialTimePicker has no minimum: tell the user and reopen at the earliest allowed time.
+                    Toast.makeText(PickerActivity.this,
+                            String.format(Locale.getDefault(), "Pick %02d:%02d or later", minH, minMi),
+                            Toast.LENGTH_SHORT).show();
+                    gen++;   // the dismiss of this picker must not count as a cancel
+                    new Handler(Looper.getMainLooper()).post(new Runnable() {
+                        @Override public void run() { showTime(minH, minMi, is24Arg, hasMin, minH, minMi); }
+                    });
+                    return;
+                }
+                deliver("ok|0|0|0|" + hh + "|" + mm);
             }
         });
-        t.addOnDismissListener(dismiss());
-        t.show(getSupportFragmentManager(), "ndtp");
+        t.addOnDismissListener(dismiss(myGen));
+        t.show(getSupportFragmentManager(), "ndtp" + myGen);
     }
 
-    private DialogInterface.OnDismissListener dismiss() {
+    private DialogInterface.OnDismissListener dismiss(final int forGen) {
         return new DialogInterface.OnDismissListener() {
             @Override public void onDismiss(DialogInterface d) {
+                if (forGen != gen) return;   // replaced by a newer picker
                 deliver("cancel");           // no-op if OK already delivered
                 finish();
                 overridePendingTransition(0, 0);

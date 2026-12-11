@@ -36,7 +36,11 @@ void NDTP_Show(const char* csvC) {
         if (isTime && is24 >= 0)
             p.locale = [NSLocale localeWithLocaleIdentifier:(is24 == 1 ? @"en_GB" : @"en_US")];
         p.dateValue = MakeDate(a[2].integerValue, a[3].integerValue, a[4].integerValue, a[5].integerValue, a[6].integerValue);
-        if (a[8].integerValue == 1)  p.minDate = MakeDate(a[9].integerValue, a[10].integerValue, a[11].integerValue, 0, 0);
+        if (a[8].integerValue == 1) {
+            NSInteger mh = (isTime && a.count >= 18) ? a[16].integerValue : 0;
+            NSInteger mm = (isTime && a.count >= 18) ? a[17].integerValue : 0;
+            p.minDate = MakeDate(a[9].integerValue, a[10].integerValue, a[11].integerValue, mh, mm);
+        }
         if (a[12].integerValue == 1) p.maxDate = MakeDate(a[13].integerValue, a[14].integerValue, a[15].integerValue, 23, 59);
         [p sizeToFit];
 

@@ -24,6 +24,8 @@ public class NativeDateTimePickerDemo : MonoBehaviour
             NativeDateTimePicker.PickTime(r => Show(r, "Time"), output: TimeBase.Utc);
         if (GUILayout.Button("Pick date + time (as picked, min = today)", GUILayout.Height(50)))
             NativeDateTimePicker.PickDateTime(r => Show(r, "DateTime"), min: DateTime.Today, output: TimeBase.AsPicked);
+        if (GUILayout.Button("Date + time, no past (disablePast)", GUILayout.Height(50)))
+            NativeDateTimePicker.PickDateTime(r => Show(r, "Future"), disablePast: true);
         GUILayout.Label(_log);
         GUILayout.EndArea();
     }

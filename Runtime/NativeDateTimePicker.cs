@@ -37,7 +37,7 @@ namespace NativePickers
 
         sealed class Pending
         {
-            public int Id; public bool IsTime; public DateTime Initial; public TimeBase Base; public Action<PickResult> Callback;
+            public int Id; public bool IsTime; public DateTime Initial; public TimeBase Base; public Action<PickResult> Callback; public DateTime? Min, Max;
         }
 
         static Pending _pending;
@@ -49,67 +49,103 @@ namespace NativePickers
         static void ResetStatics() { _pending = null; _receiver = null; _winNative = false; }
 
         // ---------------------------------------------------------------- public API
+        //
+        // disablePast: nothing earlier than "now" (device local time) can be picked.
+        //   PickDate     -> days before today are disabled
+        //   PickTime     -> times before now are disabled (when the picked day is today)
+        //   PickDateTime -> past days disabled, and past times disabled once today is chosen
+        // min (PickDate/PickDateTime: earliest day, PickTime/PickDateTime: earliest time on that day)
+        // can be combined with disablePast; the later of the two wins.
 
-        public static void PickDate(Action<PickResult> onResult, DateTime? initial = null, DateTime? min = null, DateTime? max = null, TimeBase output = TimeBase.Local)
+        public static void PickDate(Action<PickResult> onResult, DateTime? initial = null, DateTime? min = null, DateTime? max = null, TimeBase output = TimeBase.Local, bool disablePast = false)
         {
-            Begin(false, onResult, initial, min, max, -1, output);
+            Begin(false, onResult, initial, min, max, -1, output, disablePast);
         }
 
         /// <param name="use24Hour">null = follow the device setting.</param>
-        public static void PickTime(Action<PickResult> onResult, DateTime? initial = null, bool? use24Hour = null, TimeBase output = TimeBase.Local)
+        /// <param name="min">Earliest allowed date+time. Only limits the picker when the initial day is min's day.</param>
+        public static void PickTime(Action<PickResult> onResult, DateTime? initial = null, bool? use24Hour = null, TimeBase output = TimeBase.Local, DateTime? min = null, bool disablePast = false)
         {
-            Begin(true, onResult, initial, null, null, use24Hour.HasValue ? (use24Hour.Value ? 1 : 0) : -1, output);
+            Begin(true, onResult, initial, min, null, use24Hour.HasValue ? (use24Hour.Value ? 1 : 0) : -1, output, disablePast);
         }
 
         /// <summary>Convenience: date picker, then time picker.</summary>
-        public static void PickDateTime(Action<PickResult> onResult, DateTime? initial = null, DateTime? min = null, DateTime? max = null, bool? use24Hour = null, TimeBase output = TimeBase.Local)
+        public static void PickDateTime(Action<PickResult> onResult, DateTime? initial = null, DateTime? min = null, DateTime? max = null, bool? use24Hour = null, TimeBase output = TimeBase.Local, bool disablePast = false)
         {
-            DateTime start = ToWallClock(initial ?? DateTime.Now);
+            DateTime start = ToWallClock(initial ?? LocalNow);
+            DateTime? floor = EffectiveMin(min, disablePast);
             PickDate(d =>
             {
                 if (!d.Confirmed) { onResult(d); return; }
-                PickTime(t => onResult(t), d.Picked.Date + start.TimeOfDay, use24Hour, output);
-            }, start, min, max, TimeBase.AsPicked);
+                PickTime(t => onResult(t), d.Picked.Date + start.TimeOfDay, use24Hour, output, floor);
+            }, start, floor, max, TimeBase.AsPicked);
         }
 
-        public static Task<PickResult> PickDateAsync(DateTime? initial = null, DateTime? min = null, DateTime? max = null, TimeBase output = TimeBase.Local)
+        public static Task<PickResult> PickDateAsync(DateTime? initial = null, DateTime? min = null, DateTime? max = null, TimeBase output = TimeBase.Local, bool disablePast = false)
         {
             var tcs = new TaskCompletionSource<PickResult>();
-            PickDate(r => tcs.TrySetResult(r), initial, min, max, output);
+            PickDate(r => tcs.TrySetResult(r), initial, min, max, output, disablePast);
             return tcs.Task;
         }
 
-        public static Task<PickResult> PickTimeAsync(DateTime? initial = null, bool? use24Hour = null, TimeBase output = TimeBase.Local)
+        public static Task<PickResult> PickTimeAsync(DateTime? initial = null, bool? use24Hour = null, TimeBase output = TimeBase.Local, DateTime? min = null, bool disablePast = false)
         {
             var tcs = new TaskCompletionSource<PickResult>();
-            PickTime(r => tcs.TrySetResult(r), initial, use24Hour, output);
+            PickTime(r => tcs.TrySetResult(r), initial, use24Hour, output, min, disablePast);
             return tcs.Task;
         }
 
-        public static Task<PickResult> PickDateTimeAsync(DateTime? initial = null, DateTime? min = null, DateTime? max = null, bool? use24Hour = null, TimeBase output = TimeBase.Local)
+        public static Task<PickResult> PickDateTimeAsync(DateTime? initial = null, DateTime? min = null, DateTime? max = null, bool? use24Hour = null, TimeBase output = TimeBase.Local, bool disablePast = false)
         {
             var tcs = new TaskCompletionSource<PickResult>();
-            PickDateTime(r => tcs.TrySetResult(r), initial, min, max, use24Hour, output);
+            PickDateTime(r => tcs.TrySetResult(r), initial, min, max, use24Hour, output, disablePast);
             return tcs.Task;
         }
 
         // ---------------------------------------------------------------- core
 
-        static void Begin(bool isTime, Action<PickResult> cb, DateTime? initial, DateTime? min, DateTime? max, int is24, TimeBase output)
+        static DateTime CeilMinute(DateTime d)
+        {
+            var t = new DateTime(d.Year, d.Month, d.Day, d.Hour, d.Minute, 0, DateTimeKind.Unspecified);
+            return (d.Second > 0 || d.Millisecond > 0) ? t.AddMinutes(1) : t;
+        }
+
+        /// <summary>The earliest allowed moment: the later of min and (if disablePast) the next whole minute from now.</summary>
+        static DateTime? EffectiveMin(DateTime? min, bool disablePast)
+        {
+            DateTime? mn = min.HasValue ? ToWallClock(min.Value) : (DateTime?)null;
+            if (disablePast)
+            {
+                DateTime now = CeilMinute(LocalNow);
+                if (!mn.HasValue || mn.Value < now) mn = now;
+            }
+            return mn;
+        }
+
+        static void Begin(bool isTime, Action<PickResult> cb, DateTime? initial, DateTime? min, DateTime? max, int is24, TimeBase output, bool disablePast)
         {
             if (cb == null) throw new ArgumentNullException("onResult");
             if (_pending != null) { cb(new PickResult { Error = "Another picker is already open." }); return; }
 
-            DateTime init = ToWallClock(initial ?? DateTime.Now);
-            DateTime? mn = min.HasValue ? ToWallClock(min.Value) : (DateTime?)null;
+            DateTime init = ToWallClock(initial ?? LocalNow);
+            DateTime? mn = EffectiveMin(min, disablePast);
             DateTime? mx = max.HasValue ? ToWallClock(max.Value) : (DateTime?)null;
             if (!isTime)
             {
                 if (mn.HasValue && init.Date < mn.Value.Date) init = mn.Value;
                 if (mx.HasValue && init.Date > mx.Value.Date) init = mx.Value;
             }
+            else
+            {
+                mx = null;
+                if (mn.HasValue)
+                {
+                    if (init < mn.Value) init = mn.Value;           // earlier day or earlier time -> start at the minimum
+                    if (init.Date != mn.Value.Date) mn = null;      // a later day has no time limit
+                }
+            }
 
-            var p = new Pending { Id = _nextId++, IsTime = isTime, Initial = init, Base = output, Callback = cb };
+            var p = new Pending { Id = _nextId++, IsTime = isTime, Initial = init, Base = output, Callback = cb, Min = mn, Max = mx };
             _pending = p;
             EnsureReceiver();
 
@@ -118,14 +154,17 @@ namespace NativePickers
                 ShowFallback(p.Id, isTime, init, mn, mx, is24);
         }
 
-        // csv: id|kind(0 date,1 time)|y|m|d|h|mi|is24(-1/0/1)|hasMin|y|m|d|hasMax|y|m|d
+        // csv: id|kind(0 date,1 time)|y|m|d|h|mi|is24(-1/0/1)|hasMin|y|m|d|hasMax|y|m|d|minH|minMi
+        // minH/minMi only matter for time pickers (earliest time on the picked day).
         static string BuildCsv(int id, bool isTime, DateTime i, DateTime? min, DateTime? max, int is24)
         {
             Func<DateTime?, string> f = d => d.HasValue
                 ? string.Format(CultureInfo.InvariantCulture, "1|{0}|{1}|{2}", d.Value.Year, d.Value.Month, d.Value.Day)
                 : "0|0|0|0";
-            return string.Format(CultureInfo.InvariantCulture, "{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}|{8}|{9}",
-                id, isTime ? 1 : 0, i.Year, i.Month, i.Day, i.Hour, i.Minute, is24, f(min), f(max));
+            int minH = (isTime && min.HasValue) ? min.Value.Hour : 0;
+            int minMi = (isTime && min.HasValue) ? min.Value.Minute : 0;
+            return string.Format(CultureInfo.InvariantCulture, "{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}|{8}|{9}|{10}|{11}",
+                id, isTime ? 1 : 0, i.Year, i.Month, i.Day, i.Hour, i.Minute, is24, f(min), f(max), minH, minMi);
         }
 
         static void ShowFallback(int id, bool isTime, DateTime init, DateTime? mn, DateTime? mx, int is24)
@@ -152,9 +191,16 @@ namespace NativePickers
             {
                 DateTime picked;
                 if (p.IsTime)
+                {
                     picked = p.Initial.Date.AddHours(I(a[5])).AddMinutes(I(a[6]));
+                    if (p.Min.HasValue && picked < p.Min.Value) picked = p.Min.Value;          // safety net
+                }
                 else
+                {
                     picked = new DateTime(I(a[2]), I(a[3]), I(a[4]), 0, 0, 0, DateTimeKind.Unspecified);
+                    if (p.Min.HasValue && picked < p.Min.Value.Date) picked = p.Min.Value.Date; // safety net
+                    if (p.Max.HasValue && picked > p.Max.Value.Date) picked = p.Max.Value.Date;
+                }
                 r = MakeResult(picked, p.Base);
             }
             else if (a[1] == "cancel") r = new PickResult();
@@ -210,6 +256,20 @@ namespace NativePickers
         [DllImport("NDTP")] static extern int NDTP_Poll(byte[] buf, int cap);
         static readonly byte[] _pollBuf = new byte[256];
 #endif
+
+        /// <summary>Device-local "now". On WebGL (IL2CPP) DateTime.Now is UTC, so the browser offset is applied.</summary>
+        internal static DateTime LocalNow
+        {
+            get
+            {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                DateTime u = DateTime.UtcNow;
+                return DateTime.SpecifyKind(u.AddMinutes(-NDTP_WebTzOffset(u.Year, u.Month, u.Day, u.Hour, u.Minute)), DateTimeKind.Unspecified);
+#else
+                return DateTime.Now;
+#endif
+            }
+        }
 
         static TimeSpan OffsetFor(DateTime picked)
         {

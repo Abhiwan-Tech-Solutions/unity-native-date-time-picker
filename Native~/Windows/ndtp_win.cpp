@@ -46,6 +46,7 @@ struct Request {
     int is24 = -1;
     bool hasMin = false, hasMax = false;
     int minY = 0, minM = 0, minD = 0, maxY = 0, maxM = 0, maxD = 0;
+    int minH = 0, minMi = 0;   // earliest time on the picked day (time picker)
     HWND owner = nullptr;
 };
 
@@ -81,6 +82,18 @@ SYSTEMTIME MakeST(int y, int m, int d, int h, int mi) {
     return s;
 }
 
+// Time picker with a minimum: refuse OK (and reset the control) if the chosen time is earlier.
+bool Accept(State* st) {
+    if (!st->req.isTime || !st->req.hasMin) return true;
+    SYSTEMTIME t = {};
+    DateTime_GetSystemtime(st->ctl, &t);
+    if ((int)t.wHour * 60 + (int)t.wMinute >= st->req.minH * 60 + st->req.minMi) return true;
+    SYSTEMTIME lo = MakeST(st->req.y, st->req.m, st->req.d, st->req.minH, st->req.minMi);
+    DateTime_SetSystemtime(st->ctl, GDT_VALID, &lo);
+    MessageBeep(MB_ICONEXCLAMATION);
+    return false;
+}
+
 void Finish(State* st, HWND hwnd, bool ok) {
     if (!st->sent) {
         st->sent = true;
@@ -108,6 +121,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     State* st = reinterpret_cast<State*>(GetWindowLongPtrW(h, GWLP_USERDATA));
     switch (msg) {
     case WM_COMMAND:
+        if (st && LOWORD(w) == IDOK && !Accept(st)) return 0;
         if (st && (LOWORD(w) == IDOK || LOWORD(w) == IDCANCEL)) { Finish(st, h, LOWORD(w) == IDOK); return 0; }
         break;
     case WM_CLOSE:
@@ -208,6 +222,10 @@ void DialogThread(Request req) {
             SendMessageW(st.ctl, WM_SETFONT, (WPARAM)st.bigFont, TRUE);
             if (req.is24 == 1) DateTime_SetFormat(st.ctl, L"HH:mm");
             else if (req.is24 == 0) DateTime_SetFormat(st.ctl, L"hh:mm tt");
+            if (req.hasMin) {
+                SYSTEMTIME lo = MakeST(req.minY, req.minM, req.minD, req.minH, req.minMi);
+                DateTime_SetRange(st.ctl, GDTR_MIN, &lo);
+            }
             SYSTEMTIME t = MakeST(req.y, req.m, req.d, req.h, req.mi);
             DateTime_SetSystemtime(st.ctl, GDT_VALID, &t);
         }
@@ -298,6 +316,7 @@ extern "C" __declspec(dllexport) void NDTP_Show(const char* csv) {
     r.minY = atoi(p[9].c_str()); r.minM = atoi(p[10].c_str()); r.minD = atoi(p[11].c_str());
     r.hasMax = atoi(p[12].c_str()) == 1;
     r.maxY = atoi(p[13].c_str()); r.maxM = atoi(p[14].c_str()); r.maxD = atoi(p[15].c_str());
+    if (p.size() >= 18) { r.minH = atoi(p[16].c_str()); r.minMi = atoi(p[17].c_str()); }
     r.owner = FindOwner();
 
     HWND previous = nullptr;

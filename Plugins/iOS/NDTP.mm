@@ -137,7 +137,11 @@ extern "C" void _NDTP_Show(const char* csvC) {
         vc.isTime = a[1].integerValue == 1;
         vc.initial = MakeDate(a[2].integerValue, a[3].integerValue, a[4].integerValue, a[5].integerValue, a[6].integerValue);
         vc.is24 = a[7].integerValue;
-        if (a[8].integerValue == 1)  vc.minDate = MakeDate(a[9].integerValue, a[10].integerValue, a[11].integerValue, 0, 0);
+        if (a[8].integerValue == 1) {
+            NSInteger mh = (vc.isTime && a.count >= 18) ? a[16].integerValue : 0;
+            NSInteger mm = (vc.isTime && a.count >= 18) ? a[17].integerValue : 0;
+            vc.minDate = MakeDate(a[9].integerValue, a[10].integerValue, a[11].integerValue, mh, mm);
+        }
         if (a[12].integerValue == 1) vc.maxDate = MakeDate(a[13].integerValue, a[14].integerValue, a[15].integerValue, 23, 59);
         vc.modalPresentationStyle = UIModalPresentationOverFullScreen;
         vc.modalTransitionStyle = UIModalTransitionStyleCrossDissolve;

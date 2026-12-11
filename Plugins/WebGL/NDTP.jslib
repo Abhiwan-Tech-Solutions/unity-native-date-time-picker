@@ -16,7 +16,7 @@ mergeInto(LibraryManager.library, {
       inp.type = isTime ? 'time' : 'date';
       inp.style.cssText = 'position:fixed;left:50%;top:50%;width:1px;height:1px;opacity:0;border:0;padding:0;';
       inp.value = isTime ? pad(a[5], 2) + ':' + pad(a[6], 2) : ymd(a[2], a[3], a[4]);
-      if (a[8] === '1')  inp.min = ymd(a[9], a[10], a[11]);
+      if (a[8] === '1')  inp.min = isTime ? pad(a[16] || 0, 2) + ':' + pad(a[17] || 0, 2) : ymd(a[9], a[10], a[11]);
       if (a[12] === '1') inp.max = ymd(a[13], a[14], a[15]);
 
       var finished = false;

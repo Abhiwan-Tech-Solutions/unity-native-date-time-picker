@@ -28,6 +28,7 @@ namespace NativePickers
         int _id; bool _isTime, _is24;
         DateTime _date; DateTime? _min, _max;
         int _h, _m; bool _minuteMode;
+        int _minTotal = -1;   // earliest allowed minute-of-day (time picker), -1 = none
         DateView _view = DateView.Days;
         int _viewYear, _viewMonth, _yearPage;
         Action<int, bool, DateTime> _done;
@@ -53,6 +54,7 @@ namespace NativePickers
             _users++;
             _id = id; _isTime = isTime; _min = min; _max = max; _done = done;
             _date = initial.Date; _h = initial.Hour; _m = initial.Minute;
+            _minTotal = (isTime && min.HasValue) ? min.Value.Hour * 60 + min.Value.Minute : -1;
             _viewYear = _date.Year; _viewMonth = _date.Month;
             _is24 = is24 == 1 || (is24 == -1 && !CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains("t"));
             Build();
@@ -173,7 +175,7 @@ namespace NativePickers
                 bool inMonth = d.Month == _viewMonth;
                 bool sel = d.Date == _date.Date;
                 bool ok = (!_min.HasValue || d.Date >= _min.Value.Date) && (!_max.HasValue || d.Date <= _max.Value.Date);
-                Color bg = sel ? Ink : (d.Date == DateTime.Today ? Soft : Clear);
+                Color bg = sel ? Ink : (d.Date == NativeDateTimePicker.LocalNow.Date ? Soft : Clear);
                 Color fg = sel ? Color.white : (!ok || !inMonth ? Muted : Ink);
                 DateTime picked = d;
                 var b = Btn(_card, d.Day.ToString(CultureInfo.InvariantCulture), 16, bg, fg,
@@ -290,7 +292,25 @@ namespace NativePickers
         void SetPm(bool pm)
         {
             if (pm && _h < 12) _h += 12; else if (!pm && _h >= 12) _h -= 12;
+            ClampTime();
             RefreshTime(); UpdateDial();
+        }
+
+        /// <summary>Snap to the earliest allowed time when the user picks something before it.</summary>
+        void ClampTime()
+        {
+            if (_minTotal < 0) return;
+            int minH = _minTotal / 60, minM = _minTotal % 60;
+            if (_h < minH) { _h = minH; _m = Mathf.Max(_m, minM); }
+            else if (_h == minH && _m < minM) _m = minM;
+        }
+
+        bool LabelValid(int value)
+        {
+            if (_minTotal < 0) return true;
+            if (_minuteMode) return _h * 60 + value >= _minTotal;
+            int h24 = _is24 ? value : (value % 12) + (_h >= 12 ? 12 : 0);
+            return h24 >= _minTotal / 60;
         }
 
         void BuildDialLabels()
@@ -340,6 +360,7 @@ namespace NativePickers
                 bool pm = _h >= 12;
                 Style(_amBox, _amTxt, !pm);
                 Style(_pmBox, _pmTxt, pm);
+                if (_minTotal >= 12 * 60) _amTxt.color = Muted;   // every AM time is in the past
             }
         }
 
@@ -362,7 +383,7 @@ namespace NativePickers
             _tip.rectTransform.anchoredPosition = new Vector2(Mathf.Sin(rad) * r, Mathf.Cos(rad) * r);
 
             int cur = _minuteMode ? _m : (_is24 ? _h : (_h % 12 == 0 ? 12 : _h % 12));
-            foreach (var l in _labels) l.Text.color = l.Value == cur ? Color.white : Ink;
+            foreach (var l in _labels) l.Text.color = l.Value == cur ? Color.white : (LabelValid(l.Value) ? Ink : Muted);
         }
 
         void AddDialEvents(GameObject go)
@@ -408,6 +429,7 @@ namespace NativePickers
                     _h = (v % 12) + (_h >= 12 ? 12 : 0);
                 }
             }
+            ClampTime();
             RefreshTime(); UpdateDial();
         }
 

@@ -41,6 +41,34 @@ NativeDateTimePicker.PickTime(r => { if (r.Confirmed) Debug.Log(r.Value); },
 PickResult r = await NativeDateTimePicker.PickDateTimeAsync(output: TimeBase.Utc);
 ```
 
+### No past dates or times
+
+```csharp
+// Past days are disabled.
+NativeDateTimePicker.PickDate(onResult, disablePast: true);
+
+// Times before now are disabled (when the picked day is today).
+NativeDateTimePicker.PickTime(onResult, disablePast: true);
+
+// Past days disabled; once today is chosen, past times are disabled too.
+NativeDateTimePicker.PickDateTime(onResult, disablePast: true);
+
+// Any custom minimum, e.g. at least tomorrow 09:00:
+NativeDateTimePicker.PickDateTime(onResult, min: DateTime.Today.AddDays(1).AddHours(9));
+```
+
+"Now" is device-local time, rounded up to the next whole minute. `min` and `disablePast` can be combined; the later one wins.
+
+| Platform | Past dates | Past times |
+|---|---|---|
+| Android | Disabled in the calendar | Material has no minimum, so an earlier time shows "Pick HH:mm or later" and reopens at the minimum |
+| iOS | `minimumDate` | `minimumDate` on the time wheels |
+| macOS | `minDate` | `minDate` on the time picker |
+| Windows | `MonthCal` range | `DateTimePicker` range; an earlier time is rejected with a beep and reset to the minimum |
+| WebGL / uGUI | Greyed out | Earlier hours and minutes greyed out and snapped to the minimum |
+
+As a safety net the returned value is always clamped to the minimum, whatever the platform does.
+
 `PickResult`: `Confirmed`, `Cancelled`, `Error`, `Value` (per `TimeBase`), `Picked` (raw wall clock), `Offset`.
 
 | TimeBase | Meaning |
