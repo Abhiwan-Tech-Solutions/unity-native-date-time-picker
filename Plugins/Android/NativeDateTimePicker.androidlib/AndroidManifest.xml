@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.nativepickers.ndtp">
+    <application>
+        <activity
+            android:name="com.nativepickers.ndtp.PickerActivity"
+            android:theme="@style/NdtpTheme"
+            android:exported="false"
+            android:screenOrientation="behind"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density" />
+    </application>
+</manifest>
