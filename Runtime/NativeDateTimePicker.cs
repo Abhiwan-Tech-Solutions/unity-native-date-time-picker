@@ -259,7 +259,7 @@ namespace NativePickers
 #endif
                 return true;
             }
-            catch (DllNotFoundException) { Debug.LogWarning("[NativeDateTimePicker] NDTP.dll not found (run the 'Build Windows plugin' GitHub Action). Using fallback UI."); return false; }
+            catch (DllNotFoundException) { Debug.LogWarning("[NativeDateTimePicker] NDTP.dll not found (run the 'Build native plugins' GitHub workflow). Using fallback UI."); return false; }
             catch (EntryPointNotFoundException) { return false; }
 #else
             return false;

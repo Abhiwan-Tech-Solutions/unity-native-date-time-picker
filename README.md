@@ -62,10 +62,10 @@ Unity cannot compile native desktop code, so the binaries are prebuilt and commi
 
 | Binary | Built by | Locally |
 |---|---|---|
-| `Plugins/Windows/x86_64/NDTP.dll` | **Build Windows plugin** GitHub Action (`windows-latest`, MSVC, static CRT) | `Native~/Windows/build_windows.ps1` |
-| `Plugins/macOS/NDTP.bundle` | **Build macOS plugin** GitHub Action (`macos-latest`) | `Native~/macOS/build_macos.sh` |
+| `Plugins/Windows/x86_64/NDTP.dll` | **Build native plugins** workflow, `windows` job (`windows-latest`, MSVC, static CRT) | `Native~/Windows/build_windows.ps1` |
+| `Plugins/macOS/NDTP.bundle` | **Build native plugins** workflow, `macos` job (`macos-latest`) | `Native~/macOS/build_macos.sh` |
 
-Each action runs on changes under its `Native~/` folder (or manually) and commits the binary plus its `.meta` back to the repo. The macOS bundle is ad-hoc signed; sign and notarize it in your own pipeline if you distribute outside the App Store. The Windows DLL is unsigned and x64 only (no ARM64 build yet).
+One workflow (`.github/workflows/build-native.yml`) builds both in parallel and commits both binaries plus their `.meta` files in a single commit. It runs on changes under `Native~/` or manually from the Actions tab. The macOS bundle is ad-hoc signed; sign and notarize it in your own pipeline if you distribute outside the App Store. The Windows DLL is unsigned and x64 only (no ARM64 build yet).
 
 The Windows dialog runs on its own thread, so the game keeps rendering while it is open. Results are picked up on the main thread (in the Editor via `EditorApplication.update`, so it also works outside Play Mode).
 

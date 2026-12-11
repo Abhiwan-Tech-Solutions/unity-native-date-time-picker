@@ -1,0 +1,68 @@
+name: Build native plugins
+
+# Builds NDTP.dll (Windows) and NDTP.bundle (macOS) in parallel, then commits both
+# binaries and their .meta files back to the repo in a single commit.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Native~/**'
+      - '.github/workflows/build-native.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-native
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build NDTP.dll
+        shell: pwsh
+        run: ./Native~/Windows/build_windows.ps1 -Out "$env:GITHUB_WORKSPACE/out/windows"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out/windows
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build NDTP.bundle
+        run: ./Native~/macOS/build_macos.sh "$GITHUB_WORKSPACE/out/macos"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: out/macos
+          if-no-files-found: error
+
+  commit:
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: out/windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos
+          path: out/macos
+      - name: Copy binaries into the package
+        run: |
+          mkdir -p Plugins/Windows/x86_64 Plugins/macOS
+          cp out/windows/NDTP.dll out/windows/NDTP.dll.meta Plugins/Windows/x86_64/
+          cp out/macos/NDTP.bundle out/macos/NDTP.bundle.meta Plugins/macOS/
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add Plugins/Windows Plugins/macOS
+          git diff --cached --quiet || (git commit -m "Build native plugins (Windows + macOS)" && git pull --rebase && git push)
