@@ -9,10 +9,11 @@ Native date picker and time picker for Unity (Android, iOS, macOS, Windows, WebG
 | Android | Material 3 `MaterialDatePicker` / `MaterialTimePicker` |
 | iOS | `UIDatePicker` bottom sheet |
 | macOS (Standalone + Editor) | `NSDatePicker` sheet via `NDTP.bundle` |
-| Windows, Linux, Editor on Windows | Built-in uGUI picker |
+| Windows (Standalone + Editor) | Native Win32 `MonthCal` / `DateTimePicker` dialog via `NDTP.dll` (x64), non-blocking |
+| Linux | Built-in uGUI picker |
 | WebGL | Built-in uGUI picker, or the browser's own input (`UseBrowserPickerOnWebGL = true`) |
 
-If a native layer is missing, the uGUI picker is used automatically.
+If a native layer is missing (for example `NDTP.dll` has not been built yet), the uGUI picker is used automatically.
 
 ## Install
 
@@ -51,13 +52,22 @@ PickResult r = await NativeDateTimePicker.PickDateTimeAsync(output: TimeBase.Utc
 Notes
 - .NET "local" and "system" time zone are the same, so `AsPicked` is offered instead of a separate System option.
 - One picker at a time; a second call returns `Error`.
-- Editor: Play Mode only. `NativeDateTimePicker.ForceFallbackUi = true` forces the uGUI picker everywhere.
+- Editor: Windows uses `NDTP.dll` and macOS uses `NDTP.bundle` (both native, also usable from editor scripts). The uGUI picker needs Play Mode. After rebuilding a binary, restart the Editor because Unity keeps native plugins locked. `NativeDateTimePicker.ForceFallbackUi = true` forces the uGUI picker everywhere.
 - Android hosts the Material pickers in a transparent activity and pulls `material` and `appcompat` through Gradle. Colours are set in `Plugins/Android/NativeDateTimePicker.androidlib/res/values/styles.xml`.
 - WebGL: `TimeZoneInfo.Local` is UTC under IL2CPP, so the offset is read from the browser.
 
-## macOS bundle
+## Native binaries (Windows DLL, macOS bundle)
 
-Unity cannot compile native Mac code, so `Plugins/macOS/NDTP.bundle` is a prebuilt binary. It is built by the **Build macOS plugin** GitHub Action (or locally with `Native~/macOS/build_macos.sh` on a Mac) and committed back to the repo. It is ad-hoc signed; sign and notarize it in your own pipeline if you distribute outside the App Store.
+Unity cannot compile native desktop code, so the binaries are prebuilt and committed:
+
+| Binary | Built by | Locally |
+|---|---|---|
+| `Plugins/Windows/x86_64/NDTP.dll` | **Build Windows plugin** GitHub Action (`windows-latest`, MSVC, static CRT) | `Native~/Windows/build_windows.ps1` |
+| `Plugins/macOS/NDTP.bundle` | **Build macOS plugin** GitHub Action (`macos-latest`) | `Native~/macOS/build_macos.sh` |
+
+Each action runs on changes under its `Native~/` folder (or manually) and commits the binary plus its `.meta` back to the repo. The macOS bundle is ad-hoc signed; sign and notarize it in your own pipeline if you distribute outside the App Store. The Windows DLL is unsigned and x64 only (no ARM64 build yet).
+
+The Windows dialog runs on its own thread, so the game keeps rendering while it is open. Results are picked up on the main thread (in the Editor via `EditorApplication.update`, so it also works outside Play Mode).
 
 ## Contributing
 

@@ -6,5 +6,6 @@ namespace NativePickers
     public sealed class NativeDateTimePickerReceiver : MonoBehaviour
     {
         public void OnNativeResult(string payload) { NativeDateTimePicker.Handle(payload); }
+        void Update() { NativeDateTimePicker.Poll(); }
     }
 }

@@ -1,0 +1,4 @@
+*.dll binary
+*.bundle binary
+*.meta text eol=lf
+*.cs text eol=lf

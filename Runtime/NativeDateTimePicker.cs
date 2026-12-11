@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading.Tasks;
 using UnityEngine;
 
@@ -40,11 +41,12 @@ namespace NativePickers
         }
 
         static Pending _pending;
-        static int _nextId = 1;
+        static int _nextId = new System.Random().Next(1, 1 << 20);  // random start: ignores stale native results after a domain reload
+        static bool _winNative;
         static GameObject _receiver;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { _pending = null; _receiver = null; }
+        static void ResetStatics() { _pending = null; _receiver = null; _winNative = false; }
 
         // ---------------------------------------------------------------- public API
 
@@ -143,6 +145,7 @@ namespace NativePickers
             int id;
             if (a.Length < 2 || !int.TryParse(a[0], out id) || id != p.Id) return;
             _pending = null;
+            StopWinPolling();
 
             PickResult r;
             if (a[1] == "ok" && a.Length >= 7)
@@ -202,6 +205,10 @@ namespace NativePickers
 #elif UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern int NDTP_WebShow(string csv);
         [DllImport("__Internal")] static extern int NDTP_WebTzOffset(int y, int m, int d, int h, int mi);
+#elif UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
+        [DllImport("NDTP")] static extern void NDTP_Show(string csv);
+        [DllImport("NDTP")] static extern int NDTP_Poll(byte[] buf, int cap);
+        static readonly byte[] _pollBuf = new byte[256];
 #endif
 
         static TimeSpan OffsetFor(DateTime picked)
@@ -240,8 +247,45 @@ namespace NativePickers
             if (!UseBrowserPickerOnWebGL) return false;
             try { return NDTP_WebShow(csv) == 1; }
             catch (Exception) { return false; }
+#elif UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
+            try
+            {
+                while (NDTP_Poll(_pollBuf, _pollBuf.Length) > 0) { }   // drop stale results
+                NDTP_Show(csv);
+                _winNative = true;
+#if UNITY_EDITOR
+                UnityEditor.EditorApplication.update -= Poll;
+                UnityEditor.EditorApplication.update += Poll;
+#endif
+                return true;
+            }
+            catch (DllNotFoundException) { Debug.LogWarning("[NativeDateTimePicker] NDTP.dll not found (run the 'Build Windows plugin' GitHub Action). Using fallback UI."); return false; }
+            catch (EntryPointNotFoundException) { return false; }
 #else
             return false;
+#endif
+        }
+
+        static void StopWinPolling()
+        {
+            _winNative = false;
+#if UNITY_EDITOR_WIN
+            UnityEditor.EditorApplication.update -= Poll;
+#endif
+        }
+
+        /// <summary>Windows native results arrive from the dialog thread; this hands them to the main thread.</summary>
+        internal static void Poll()
+        {
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
+            if (!_winNative) return;
+            try
+            {
+                int n;
+                while (_pending != null && (n = NDTP_Poll(_pollBuf, _pollBuf.Length)) > 0)
+                    Handle(Encoding.ASCII.GetString(_pollBuf, 0, n));
+            }
+            catch (Exception e) { Debug.LogException(e); StopWinPolling(); }
 #endif
         }
     }
