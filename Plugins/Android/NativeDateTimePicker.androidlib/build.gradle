@@ -2,10 +2,10 @@ apply plugin: 'com.android.library'
 
 android {
     namespace "com.abhiwan.ndtp"
-    compileSdkVersion **APIVERSION**
+    // Library-only values. Raise compileSdk if your project compiles against a newer API level.
+    compileSdk 35
     defaultConfig {
-        minSdkVersion **MINSDKVERSION**
-        targetSdkVersion **TARGETSDKVERSION**
+        minSdk 21
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
