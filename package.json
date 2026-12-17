@@ -1,7 +1,7 @@
 {
   "name": "com.abhiwan.native-date-time-picker",
   "displayName": "Unity Native Date & Time Picker",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "unity": "6000.0",
   "description": "Independent PickDate / PickTime calls with native pickers on Android (Material 3), iOS (UIDatePicker) and macOS (NSDatePicker) and Windows (Win32 dialog), plus a built-in uGUI picker for WebGL and as a fallback. Returns Local, UTC or as-picked time.",
   "keywords": ["unity", "date picker", "time picker", "datepicker", "timepicker", "native", "android", "ios", "macos", "windows", "webgl", "upm"],

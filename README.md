@@ -23,7 +23,7 @@ Package Manager → **+** → **Add package from git URL**:
 https://github.com/Abhiwan-Tech-Solutions/unity-native-date-time-picker.git
 ```
 
-Pin a version with `#1.0.0` at the end. Requires Unity 6 (6000.0+).
+Pin a version with `#1.1.0` at the end. Requires Unity 6 (6000.0+).
 
 Import the **Demo** sample from the package's Samples tab to try it.
 

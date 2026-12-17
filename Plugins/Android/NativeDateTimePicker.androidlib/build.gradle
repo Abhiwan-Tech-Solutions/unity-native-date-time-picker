@@ -1,9 +1,20 @@
 apply plugin: 'com.android.library'
 
+// Use the same compile SDK and build-tools as Unity's own unityLibrary module, so this library
+// never asks for an SDK component that Unity did not install.
+def unityLib = rootProject.findProject(':unityLibrary')
+def unityAndroid = unityLib != null ? unityLib.extensions.findByName('android') : null
+
 android {
     namespace "com.abhiwan.ndtp"
-    // Library-only values. Raise compileSdk if your project compiles against a newer API level.
-    compileSdk 35
+    if (unityAndroid != null && unityAndroid.compileSdkVersion) {
+        compileSdkVersion unityAndroid.compileSdkVersion
+    } else {
+        compileSdk 35
+    }
+    if (unityAndroid != null && unityAndroid.buildToolsVersion) {
+        buildToolsVersion unityAndroid.buildToolsVersion
+    }
     defaultConfig {
         minSdk 21
     }
